@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f16" />
+  <meta name="description" content="GitHub 热榜雷达：每日、每周、每季度、每年、总榜，多数据源自动拉取。" />
+  <title>GitHub 热榜雷达</title>
+  <script>
+    // 发布平台要求每个请求携带 sharecode；用文档写入方式为静态资源自动补上访问码。
+    // 同时提前应用主题与动效偏好，避免首屏闪白/闪烁。
+    (function () {
+      var code = '';
+      try {
+        code = new URLSearchParams(location.search).get('sharecode') || localStorage.getItem('gth:sharecode') || '';
+        if (code) localStorage.setItem('gth:sharecode', code);
+      } catch (e) { code = ''; }
+      window.__GTH_CODE__ = code;
+      window.__GTH_URL__ = function (url) {
+        return code ? url + (url.indexOf('?') >= 0 ? '&' : '?') + 'sharecode=' + encodeURIComponent(code) : url;
+      };
+
+      try {
+        var pref = localStorage.getItem('gth:theme') || 'dark';
+        var resolved = pref === 'auto'
+          ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+          : (pref === 'light' ? 'light' : 'dark');
+        document.documentElement.dataset.theme = resolved;
+        document.documentElement.dataset.themePref = pref;
+        if (localStorage.getItem('gth:motion') === '0') document.documentElement.dataset.motion = 'off';
+      } catch (e) {}
+
+      document.write('<link rel="manifest" href="' + window.__GTH_URL__('/manifest.webmanifest') + '">');
+      document.write('<link rel="icon" href="' + window.__GTH_URL__('/icons/icon.svg') + '" type="image/svg+xml">');
+      document.write('<link rel="stylesheet" href="' + window.__GTH_URL__('/styles.css') + '">');
+    })();
+  </script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+
+  <div id="bannerStack" class="banner-stack" aria-live="polite"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2 4 6v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10V6l-8-4Z" />
+          <path d="m8.5 12.5 2.2 2.2 4.8-5" />
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>GitHub 热榜雷达</h1>
+        <span>TREND RADAR · 五榜聚合</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div class="sync-status" id="syncStatus" title="数据同步状态">
+        <span class="sync-dot"></span>
+        <span id="syncText">正在连接…</span>
+      </div>
+      <button class="icon-btn" id="themeBtn" title="切换深色 / 浅色" aria-label="切换深色或浅色主题">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2.2M12 19.3v2.2M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6" />
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" />
+        </svg>
+      </button>
+      <button class="icon-btn" id="refreshBtn" title="立即刷新数据" aria-label="立即刷新数据">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 11a8 8 0 1 0-2.3 6.7" /><path d="M20 4v7h-7" />
+        </svg>
+      </button>
+      <button class="icon-btn" id="updatesBtn" title="更新中心" aria-label="更新中心">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 0 1 15-6.7L21 8" /><path d="M21 3v5h-5" />
+          <path d="M21 12a9 9 0 0 1-15 6.7L3 16" /><path d="M3 21v-5h5" />
+        </svg>
+      </button>
+      <button class="icon-btn" id="settingsBtn" title="设置" aria-label="设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3.2" />
+          <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z" />
+        </svg>
+      </button>
+      <button class="icon-btn" id="aboutBtn" title="榜单口径说明" aria-label="榜单口径说明">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8h.01" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="page">
+    <nav class="period-tabs" id="periodTabs" aria-label="榜单周期"></nav>
+
+    <section class="hero panel" id="heroPanel">
+      <div class="hero-main">
+        <div class="hero-eyebrow"><span class="pulse"></span> 当前榜单</div>
+        <h2 id="boardTitle">每日热榜</h2>
+        <p class="hero-desc" id="boardDesc">正在加载榜单…</p>
+        <div class="hero-tags">
+          <span class="tag tag-primary" id="sourceTag">数据源 —</span>
+          <span class="tag" id="capturedTag">快照 —</span>
+          <span class="tag" id="windowTag">区间 —</span>
+        </div>
+      </div>
+      <div class="hero-stats" id="heroStats"></div>
+    </section>
+
+    <section class="toolbar panel" id="toolbar">
+      <label class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+        </svg>
+        <input id="searchInput" type="search" placeholder="搜索仓库、描述、语言…" autocomplete="off" />
+      </label>
+      <div class="language-row" id="languageChips"></div>
+      <div class="toolbar-controls">
+        <button class="lang-toggle" id="langToggle" type="button" aria-pressed="true" title="中文翻译开关">中文翻译 · 开</button>
+        <label class="select-wrap">
+          <span>排序</span>
+          <select id="sortSelect">
+            <option value="rank">榜单排名</option>
+            <option value="stars">Star 总数</option>
+            <option value="gained">涨星数</option>
+            <option value="forks">Fork 数</option>
+          </select>
+        </label>
+        <div class="view-toggle" role="group" aria-label="视图切换">
+          <button data-view="card" class="active" title="卡片视图" aria-label="卡片视图">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          </button>
+          <button data-view="table" title="表格视图" aria-label="表格视图">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 5h18M3 12h18M3 19h18"/><path d="M9 5v14M15 5v14"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section id="listContainer" class="repo-list" aria-live="polite"></section>
+
+    <div class="empty-state" id="emptyState" hidden>
+      <div class="empty-icon">⌕</div>
+      <h3>没有匹配的仓库</h3>
+      <p>试试换个关键词或清除语言筛选。</p>
+      <button class="text-btn" id="clearFilters">清除筛选</button>
+    </div>
+
+    <footer class="footer">
+      <span>数据来源：GitHub Trending / GitHub Search API / GitStock / OSS Radar</span>
+      <span>每 10 分钟检查更新 · 过期榜单自动拉取</span>
+    </footer>
+  </main>
+
+  <div class="modal-backdrop" id="settingsModal" hidden>
+    <div class="modal panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="modal-head">
+        <h3 id="settingsTitle">设置</h3>
+        <button class="icon-btn small" id="closeSettings" aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body settings-body">
+        <div class="setting-group">
+          <div class="setting-title">外观主题</div>
+          <div class="setting-desc">选择深色或浅色背景，也可以跟随系统自动切换。</div>
+          <div class="segmented" id="themeSegment" role="group" aria-label="主题模式">
+            <button type="button" data-theme-pref="dark">深色</button>
+            <button type="button" data-theme-pref="light">浅色</button>
+            <button type="button" data-theme-pref="auto">跟随系统</button>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">全局动效</div>
+            <div class="setting-desc">切换榜单、筛选与视图时逐层飞入，关闭后立即呈现。</div>
+          </div>
+          <button type="button" class="switch" id="motionSwitch" role="switch" aria-checked="true" aria-label="全局动效"><span></span></button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">中文翻译</div>
+            <div class="setting-desc">开启后将项目英文描述翻译为中文，关闭后显示原始描述。</div>
+          </div>
+          <button type="button" class="switch" id="translateSwitch" role="switch" aria-checked="true" aria-label="中文翻译"><span></span></button>
+        </div>
+
+        <div class="setting-group">
+          <div class="setting-title">关于应用</div>
+          <div class="setting-desc" id="settingsVersion">GitHub 热榜雷达 · 当前版本 v1.2.0</div>
+          <div class="setting-actions">
+            <button type="button" class="btn" id="openAboutFromSettings">榜单口径说明</button>
+            <button type="button" class="btn" id="openUpdatesFromSettings">更新中心</button>
+            <button type="button" class="btn" id="resetSettings">恢复默认</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="updatesModal" hidden>
+    <div class="modal panel" role="dialog" aria-modal="true" aria-labelledby="updatesTitle">
+      <div class="modal-head">
+        <h3 id="updatesTitle">更新中心</h3>
+        <button class="icon-btn small" id="closeUpdates" aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="updatesBody"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="aboutModal" hidden>
+    <div class="modal panel" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+      <div class="modal-head">
+        <h3 id="aboutTitle">榜单口径说明</h3>
+        <button class="icon-btn small" id="closeAbout" aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="aboutBody"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    document.write('<script src="' + window.__GTH_URL__('/remote-data.js') + '"><\/script>');
+    document.write('<script src="' + window.__GTH_URL__('/update-center.js') + '"><\/script>');
+    document.write('<script src="' + window.__GTH_URL__('/app.js') + '"><\/script>');
+  </script>
+</body>
+</html>
