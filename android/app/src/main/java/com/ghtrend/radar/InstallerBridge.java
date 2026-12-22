@@ -2,6 +2,7 @@ package com.ghtrend.radar;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -11,6 +12,8 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
 import androidx.core.content.FileProvider;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import org.json.JSONObject;
 
@@ -65,6 +68,28 @@ public class InstallerBridge {
                 if (file.isFile()) file.delete();
             } catch (Exception ignored) { /* 忽略单个文件删除失败 */ }
         }
+    }
+
+    /**
+     * 页面切换深浅主题时同步系统栏区域底色与状态栏图标颜色（安卓原生壳）。
+     * 由前端 GTHInstaller.setChromeColor('#0a0e14' | '#f3f6fb') 调用。
+     */
+    @JavascriptInterface
+    public void setChromeColor(final String color) {
+        if (color == null || !color.matches("^#[0-9a-fA-F]{6}$")) return;
+        final int background = Color.parseColor(color);
+        final boolean light =
+                ((0.299 * Color.red(background) + 0.587 * Color.green(background) + 0.114 * Color.blue(background)) / 255.0) > 0.62;
+        mainHandler.post(() -> {
+            try {
+                activity.findViewById(android.R.id.content).setBackgroundColor(background);
+                webView.setBackgroundColor(background);
+                WindowInsetsControllerCompat controller =
+                        WindowCompat.getInsetsController(activity.getWindow(), activity.getWindow().getDecorView());
+                controller.setAppearanceLightStatusBars(light);
+                controller.setAppearanceLightNavigationBars(light);
+            } catch (Exception ignored) { /* 忽略 */ }
+        });
     }
 
     /** 用户从系统「安装未知应用」授权页返回后自动继续安装 */

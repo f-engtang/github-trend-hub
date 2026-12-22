@@ -5,6 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('gthDesktop', {
   isDesktop: true,
   platform: process.platform,
+  setTheme: (theme) => ipcRenderer.send('gth:set-theme', theme === 'light' ? 'light' : 'dark'),
   installUpdate: (payload) => ipcRenderer.invoke('gth:install-update', payload || {}),
   onInstallProgress: (callback) => {
     const handler = (_event, data) => {

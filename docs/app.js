@@ -1,5 +1,10 @@
 'use strict';
 
+// 标记原生壳（安卓 WebView 已由原生侧处理系统栏安全区，避免 CSS 重复留白）
+try {
+  if (globalThis.Capacitor?.isNativePlatform?.()) document.documentElement.dataset.native = '1';
+} catch (_) {}
+
 const PERIODS = [
   { key: 'daily', label: '每日', icon: '☀' },
   { key: 'weekly', label: '每周', icon: '◷' },
@@ -129,8 +134,12 @@ function applyTheme(pref, persist) {
   const resolved = resolveTheme(settings.theme);
   document.documentElement.dataset.theme = resolved;
   document.documentElement.dataset.themePref = settings.theme;
+  const chromeColor = resolved === 'light' ? '#f3f6fb' : '#0a0e14';
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', resolved === 'light' ? '#f3f6fb' : '#0b0f16');
+  if (meta) meta.setAttribute('content', chromeColor);
+  // 同步原生外壳：桌面端标题栏/窗口底色，安卓端状态栏与导航栏底色
+  try { globalThis.gthDesktop?.setTheme?.(resolved); } catch (_) {}
+  try { globalThis.GTHInstaller?.setChromeColor?.(chromeColor); } catch (_) {}
   document.querySelectorAll('#themeSegment button').forEach((button) => {
     button.classList.toggle('active', button.dataset.themePref === settings.theme);
   });
@@ -432,6 +441,8 @@ async function loadBoards() {
   state.status = data.status || [];
   renderTabs();
   renderList();
+  // 静态/原生直连模式：先渲染榜单，再在后台按需翻译当前榜单的描述
+  if (viaRemote && settings.translate) setTimeout(() => ensureTranslations(), 30);
 
   const hasData = Object.values(state.boards).some((board) => board.items?.length);
   if (hasData) {
@@ -487,16 +498,21 @@ function setTranslate(enabled) {
 
 async function ensureTranslations() {
   const board = state.boards[state.period];
-  if (!board?.items?.length || !window.GTHRemoteData?.translateItems) return;
+  if (!board?.items?.length || board.__translating || !window.GTHRemoteData?.translateItems) return;
   const pending = board.items.some((item) =>
     !item.descriptionZh && /[A-Za-z]{3}/.test(item.description || '') && !/[\u4e00-\u9fff]/.test(item.description || '')
   );
   if (!pending) return;
+  board.__translating = true;
   try {
     await window.GTHRemoteData.translateItems(board.items);
-    renderList();
+    if (state.boards[state.period] === board) renderList();
+  } catch (_) {
+    // 翻译失败保留原文
+  } finally {
+    delete board.__translating;
     writeBoardsCache();
-  } catch (_) { /* 翻译失败保留原文 */ }
+  }
 }
 
 /* ===== 事件绑定 ===== */
@@ -573,6 +589,7 @@ function bindEvents() {
     renderTabs();
     renderList();
     pulsePanels();
+    if (settings.translate) ensureTranslations();
   });
 
   elements.chips.addEventListener('click', (event) => {

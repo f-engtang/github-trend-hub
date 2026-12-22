@@ -143,33 +143,45 @@
     return items;
   }
 
-  async function fetchTrending(period) {
-    const data = await fetchJSON(`${GITSTOCK}?period=${period}&description_lang=zh`);
-    if (!Array.isArray(data.items) || !data.items.length) throw new Error('空榜单');
-    const word = period === 'daily' ? '今日' : '本周';
-    const items = data.items.map((item, index) => makeItem(index, {
-      owner: item.owner,
-      name: item.repo,
-      fullName: `${item.owner}/${item.repo}`,
-      url: item.github_url,
-      description: item.description,
-      descriptionZh: item.description || null,
-      language: item.language,
-      languageColor: item.language_color,
-      stars: item.stars,
-      forks: item.forks,
-      starsGained: item.stars_gained,
-      gainedLabel: `${word} +${formatCompact(item.stars_gained || 0)} Star`,
-    }));
-    return makeBoard(period, items, { capturedAt: data.date ? `${data.date} UTC 快照` : null });
+  function mergeRemoteItems(primary, extra, limit = 100) {
+    const seen = new Set();
+    const merged = [];
+    for (const item of [...(primary || []), ...(extra || [])]) {
+      if (merged.length >= limit) break;
+      const key = String(item?.fullName || '').toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      merged.push(item);
+    }
+    return merged.map((item, index) => ({ ...item, rank: index + 1 }));
   }
 
-  async function fetchSearch(period, options = {}) {
-    const translate = options.translate !== false;
-    const days = period === 'quarterly' ? 90 : period === 'yearly' ? 365 : null;
-    const minStars = period === 'quarterly' ? 100 : period === 'yearly' ? 300 : 1000;
+  async function fetchOssRadarItems() {
+    const data = await fetchJSON('https://ossradar.net/api/v1/trending', {}, 15000);
+    if (!Array.isArray(data?.repos) || !data.repos.length) throw new Error('OSS Radar 空榜单');
+    return data.repos.slice(0, 100).map((repo, index) => {
+      const [owner, name] = String(repo.fullName || '').split('/');
+      return makeItem(index, {
+        owner,
+        name,
+        fullName: repo.fullName,
+        url: repo.url,
+        description: repo.description,
+        language: repo.language,
+        stars: repo.stars,
+        forks: repo.forks,
+        starsGained: repo.starsGained24h,
+        gainedLabel: `24 小时 +${formatCompact(repo.starsGained24h || 0)} Star`,
+        topics: (repo.topics || []).slice(0, 4),
+        createdAt: repo.createdAt,
+        pushedAt: repo.pushedAt,
+      });
+    });
+  }
+
+  async function fetchSearchRaw(days, minStars) {
     const query = `${days ? `created:>=${new Date(Date.now() - days * 86400000).toISOString().slice(0, 10)} ` : ''}stars:>=${minStars}`;
-    const queryString = `q=${encodeURIComponent(query)}&sort=stars&order=desc&per_page=30`;
+    const queryString = `q=${encodeURIComponent(query)}&sort=stars&order=desc&per_page=100`;
     let data = null;
     let lastError = null;
     for (const base of [GITHUB_SEARCH, GITHUB_SEARCH_MIRROR]) {
@@ -183,7 +195,12 @@
       }
     }
     if (!data?.items?.length) throw lastError || new Error('空榜单');
-    const items = data.items.map((repo, index) => makeItem(index, {
+    return data.items;
+  }
+
+  function mapSearchItems(rawItems, period) {
+    const days = period === 'quarterly' ? 90 : period === 'yearly' ? 365 : period === 'weekly' ? 7 : null;
+    return rawItems.map((repo, index) => makeItem(index, {
       owner: repo.owner?.login,
       name: repo.name,
       fullName: repo.full_name,
@@ -201,18 +218,57 @@
         ? `近 ${days} 天新建 · 累计 ${formatCompact(repo.stargazers_count || 0)} Star`
         : '历史累计 Star',
     }));
-    if (translate) await translateItems(items);
+  }
+
+  async function fetchTrending(period) {
+    const data = await fetchJSON(`${GITSTOCK}?period=${period}&description_lang=zh`);
+    if (!Array.isArray(data.items) || !data.items.length) throw new Error('空榜单');
+    const word = period === 'daily' ? '今日' : '本周';
+    let items = data.items.map((item, index) => makeItem(index, {
+      owner: item.owner,
+      name: item.repo,
+      fullName: `${item.owner}/${item.repo}`,
+      url: item.github_url,
+      description: item.description,
+      descriptionZh: item.description || null,
+      language: item.language,
+      languageColor: item.language_color,
+      stars: item.stars,
+      forks: item.forks,
+      starsGained: item.stars_gained,
+      gainedLabel: `${word} +${formatCompact(item.stars_gained || 0)} Star`,
+    }));
+    // 原始日/周榜通常只有 13~25 条，补充到最多 100 条
+    if (items.length < 100) {
+      try {
+        if (period === 'daily') {
+          items = mergeRemoteItems(items, await fetchOssRadarItems(), 100);
+        } else {
+          const extra = mapSearchItems(await fetchSearchRaw(7, 30), 'weekly');
+          items = mergeRemoteItems(items, extra, 100);
+        }
+      } catch (error) {
+        console.warn('[remote] 补充榜单条目失败', error.message);
+      }
+    }
+    return makeBoard(period, items, { capturedAt: data.date ? `${data.date} UTC 快照` : null });
+  }
+
+  async function fetchSearch(period) {
+    const days = period === 'quarterly' ? 90 : period === 'yearly' ? 365 : null;
+    const minStars = period === 'quarterly' ? 100 : period === 'yearly' ? 300 : 1000;
+    const rawItems = await fetchSearchRaw(days, minStars);
+    const items = mapSearchItems(rawItems, period);
     return makeBoard(period, items, { capturedAt: '实时' });
   }
 
   async function fetchDirectBoards(options = {}) {
-    const translate = options.translate !== false;
     const tasks = [
       ['daily', () => fetchTrending('daily')],
       ['weekly', () => fetchTrending('weekly')],
-      ['quarterly', () => fetchSearch('quarterly', { translate })],
-      ['yearly', () => fetchSearch('yearly', { translate })],
-      ['all', () => fetchSearch('all', { translate })],
+      ['quarterly', () => fetchSearch('quarterly')],
+      ['yearly', () => fetchSearch('yearly')],
+      ['all', () => fetchSearch('all')],
     ];
     const results = await Promise.all(tasks.map(async ([period, fn]) => {
       try {

@@ -1,28 +1,26 @@
 {
-  "currentVersion": "1.2.2",
+  "currentVersion": "1.2.3",
   "manifest": {
-    "version": "1.2.2",
-    "publishedAt": "2026-12-22T10:30:00+08:00",
+    "version": "1.2.3",
+    "publishedAt": "2026-12-22T11:00:00+08:00",
     "notes": [
-      "修复应用内更新：先退出应用再由安装器接管，不再弹出「无法关闭，请手动关闭后重试」",
-      "应用标识更换为 com.ghtrend.radar，官网迁至 GitHub Pages，安装包统一在 GitHub Releases 发布",
-      "站点改为纯静态部署，页面资源全部使用相对路径，可挂在任意子路径下访问",
-      "版本清单改为静态 version.json，应用内更新与网页端更新中心共用",
-      "更新完成后自动清理历史安装包（Windows 临时目录 / Android 缓存）",
-      "包含 v1.2.0 全部能力：应用内一键更新、翻译开关、深浅主题与全局动效"
+      "修复桌面端顶部白色标题栏：标题栏与窗口底色跟随深色/浅色主题同步",
+      "修复安卓端状态栏遮挡：适配 Android 15+ 边到边显示与刘海安全区，状态栏图标颜色随主题变化",
+      "榜单条目上限由 30 条提升到 100 条：年榜/季榜/总榜直接取 100 条，日榜/周榜自动补充数据源",
+      "静态站点改为先展示榜单、再后台翻译，避免条目增多后首屏等待过久"
     ],
     "downloads": {
       "windows": {
-        "url": "https://github.com/f-engtang/github-trend-hub/releases/download/v1.2.2/GitHub-Trend-Radar-Setup-1.2.2.exe",
-        "mirror": "https://gh-proxy.com/https://github.com/f-engtang/github-trend-hub/releases/download/v1.2.2/GitHub-Trend-Radar-Setup-1.2.2.exe",
-        "size": 119038506
+        "url": "https://github.com/f-engtang/github-trend-hub/releases/download/v1.2.3/GitHub-Trend-Radar-Setup-1.2.3.exe",
+        "mirror": "https://gh-proxy.com/https://github.com/f-engtang/github-trend-hub/releases/download/v1.2.3/GitHub-Trend-Radar-Setup-1.2.3.exe",
+        "size": 119039592
       },
       "android": {
-        "url": "https://gh-proxy.com/https://github.com/f-engtang/github-trend-hub/releases/download/v1.2.2/GitHub-Trend-Radar-1.2.2.apk",
-        "mirror": "https://github.com/f-engtang/github-trend-hub/releases/download/v1.2.2/GitHub-Trend-Radar-1.2.2.apk",
-        "size": 6203363
+        "url": "https://gh-proxy.com/https://github.com/f-engtang/github-trend-hub/releases/download/v1.2.3/GitHub-Trend-Radar-1.2.3.apk",
+        "mirror": "https://github.com/f-engtang/github-trend-hub/releases/download/v1.2.3/GitHub-Trend-Radar-1.2.3.apk",
+        "size": 6198778
       }
     }
   },
-  "checkedAt": "2026-12-22T02:10:41.886Z"
+  "checkedAt": "2026-12-22T02:23:26.601Z"
 }

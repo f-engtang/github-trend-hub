@@ -1,7 +1,7 @@
 'use strict';
 
 const path = require('node:path');
-const { app, BrowserWindow, Menu, shell, dialog, ipcMain } = require('electron');
+const { app, BrowserWindow, Menu, shell, dialog, ipcMain, nativeTheme } = require('electron');
 const updater = require('./updater');
 
 let mainWindow = null;
@@ -9,6 +9,8 @@ let port = null;
 let serverModule = null;
 
 async function createWindow() {
+  // 深色标题栏：避免 Windows 浅色系统主题下窗口顶部出现白色标题栏
+  nativeTheme.themeSource = 'dark';
   // 打包后 asar 为只读，缓存必须落到用户数据目录
   process.env.GTH_DATA_DIR = path.join(app.getPath('userData'), 'cache');
   serverModule = require('../server');
@@ -47,6 +49,15 @@ async function createWindow() {
   });
 
   updater.setMainWindow(mainWindow);
+
+  // 页面切换深浅主题时同步原生标题栏与窗口底色，消除白边并保持视觉一致
+  ipcMain.on('gth:set-theme', (_event, theme) => {
+    const light = theme === 'light';
+    try { nativeTheme.themeSource = light ? 'light' : 'dark'; } catch (_) { /* 忽略 */ }
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      try { mainWindow.setBackgroundColor(light ? '#f3f6fb' : '#0a0e14'); } catch (_) { /* 忽略 */ }
+    }
+  });
 
   // 应用内一键更新：主进程负责下载与静默安装，进度实时回传渲染进程
   // 下载地址支持主源 + 镜像两个候选，主源失败自动切换镜像重试

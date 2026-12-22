@@ -90,6 +90,9 @@ body {
   transition: background .32s ease, color .32s ease;
 }
 
+/* 安卓原生壳已按系统栏安全区给 WebView 留出内边距，避免重复留白 */
+html[data-native="1"] body { padding-bottom: 0; }
+
 .ambient {
   position: fixed;
   border-radius: 50%;
