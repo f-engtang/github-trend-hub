@@ -41,6 +41,34 @@ public class InstallerBridge {
         this.webView = webView;
     }
 
+    /**
+     * 返回当前安装包的 versionName（如 1.2.5）。
+     * 安卓端使用独立版本号，页面用它和版本清单里的 android 版本比较，桌面端升级不会触发安卓端提示。
+     */
+    @JavascriptInterface
+    public String getAppVersion() {
+        try {
+            String versionName = activity.getPackageManager()
+                    .getPackageInfo(activity.getPackageName(), 0).versionName;
+            return versionName == null ? "" : versionName;
+        } catch (Exception error) {
+            return "";
+        }
+    }
+
+    /** 在系统浏览器中打开外部链接（项目仓库、发布页等） */
+    @JavascriptInterface
+    public void openExternal(final String url) {
+        if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) return;
+        mainHandler.post(() -> {
+            try {
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                activity.startActivity(intent);
+            } catch (Exception ignored) { /* 没有可用浏览器时忽略 */ }
+        });
+    }
+
     @JavascriptInterface
     public void downloadAndInstall(String url, String version) {
         if (url == null || url.isEmpty()) {

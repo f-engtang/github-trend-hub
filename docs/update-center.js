@@ -5,7 +5,11 @@
  * 独立挂到 window.GTHUpdateCenter，由 app.js 在初始化时调用。
  */
 (function (global) {
-  const APP_VERSION = '1.2.4';
+  // 桌面端与安卓端各自维护版本号：桌面端实际版本由 gthDesktop.version 提供，
+  // 安卓端由原生桥 GTHInstaller.getAppVersion() 提供；这里的兜底值仅用于纯网页或原生桥不可用时。
+  const FALLBACK_VERSION = { windows: '1.2.5', android: '1.2.5', web: '1.2.5' };
+  const REPO_URL = 'https://github.com/f-engtang/github-trend-hub';
+  const PLATFORM_LABEL = { windows: 'Windows 桌面端', android: 'Android 端', web: '网页版' };
   const SEEN_KEY = 'gth:seen-update';
   const LAST_VERSION_KEY = 'gth:last-version';
 
@@ -68,27 +72,127 @@
     return String(fullName || '').split('/').pop() || fullName;
   }
 
-  function platformKey() {
-    const ua = navigator.userAgent || '';
-    if (/Android/i.test(ua)) return 'android';
-    return 'windows';
-  }
-
   function isDesktopApp() {
     return Boolean(global.gthDesktop?.isDesktop);
+  }
+
+  function isAndroidApp() {
+    return Boolean(global.GTHInstaller);
+  }
+
+  function platformKey() {
+    if (isDesktopApp()) return 'windows';
+    if (isAndroidApp()) return 'android';
+    const ua = navigator.userAgent || '';
+    if (/Android/i.test(ua)) return 'android';
+    return isNativeShell() ? 'windows' : 'web';
+  }
+
+  function platformLabel(key) {
+    if (key === 'windows') return isDesktopApp() ? PLATFORM_LABEL.windows : 'Windows / 网页版';
+    return PLATFORM_LABEL[key] || PLATFORM_LABEL.web;
+  }
+
+  // 当前端自己的版本号：双端独立，桌面端读 Electron 应用版本，安卓端读安装包 versionName
+  function getCurrentVersion() {
+    const key = platformKey();
+    if (key === 'windows' && global.gthDesktop?.version) {
+      return String(global.gthDesktop.version);
+    }
+    if (key === 'android' && global.GTHInstaller?.getAppVersion) {
+      try {
+        const nativeVersion = String(global.GTHInstaller.getAppVersion() || '').trim();
+        if (nativeVersion) return nativeVersion;
+      } catch (_) { /* 原生桥异常时退回兜底值 */ }
+    }
+    return FALLBACK_VERSION[key] || FALLBACK_VERSION.web;
   }
 
   function canInstallInApp() {
     const key = platformKey();
     if (key === 'windows') return isDesktopApp();
-    if (key === 'android') return Boolean(global.GTHInstaller);
+    if (key === 'android') return isAndroidApp();
     return false;
+  }
+
+  // 从版本清单中取指定平台自己的版本信息；旧结构（只有 manifest）自动退回兼容解析
+  function pickPlatform(data, key) {
+    if (!data) return null;
+    const manifest = data.manifest || {};
+    const release = data.release || manifest.version || '';
+    if (key === 'web') {
+      if (!release) return null;
+      return {
+        version: String(release),
+        publishedAt: data.publishedAt || manifest.publishedAt || null,
+        notes: Array.isArray(data.notes) ? data.notes : (manifest.notes || []),
+        download: null,
+      };
+    }
+    const platform = data.platforms?.[key];
+    const legacyDownload = manifest.downloads?.[key] || null;
+    if (platform?.version) {
+      const url = platform.url || legacyDownload?.url || '';
+      const mirror = platform.mirror || legacyDownload?.mirror || '';
+      return {
+        version: String(platform.version),
+        publishedAt: platform.publishedAt || data.publishedAt || manifest.publishedAt || null,
+        notes: Array.isArray(platform.notes) ? platform.notes : (manifest.notes || []),
+        download: url || mirror
+          ? {
+            url: url || mirror,
+            mirror,
+            size: platform.size || legacyDownload?.size || 0,
+            filename: platform.file || legacyDownload?.filename || '',
+            version: String(platform.version),
+          }
+          : null,
+      };
+    }
+    if (manifest.version) {
+      return {
+        version: String(manifest.version),
+        publishedAt: manifest.publishedAt || null,
+        notes: Array.isArray(manifest.notes) ? manifest.notes : [],
+        download: legacyDownload
+          ? { ...legacyDownload, version: String(manifest.version) }
+          : null,
+      };
+    }
+    return null;
+  }
+
+  // 汇总两端下载入口（含各自版本号），优先使用带完整下载地址的来源
+  function collectDownloads(...sources) {
+    const result = {};
+    for (const data of sources) {
+      if (!data) continue;
+      const manifest = data.manifest || {};
+      const platforms = data.platforms || {};
+      for (const key of ['windows', 'android']) {
+        if (result[key]) continue;
+        const platform = platforms[key];
+        const legacy = manifest.downloads?.[key];
+        const url = platform?.url || legacy?.url || '';
+        const mirror = platform?.mirror || legacy?.mirror || '';
+        if (!url && !mirror) continue;
+        result[key] = {
+          url: url || mirror,
+          mirror,
+          size: platform?.size || legacy?.size || 0,
+          filename: platform?.file || legacy?.filename || '',
+          version: platform?.version || manifest.version || '',
+        };
+      }
+    }
+    return result;
   }
 
   function currentDownload() {
     const info = state.updateInfo;
     if (!info) return null;
     const key = platformKey();
+    if (key === 'web') return null;
     return info.downloads?.[key] || null;
   }
 
@@ -100,7 +204,8 @@
     }
   }
 
-  // 检查应用版本：同时读取本地后端与公开清单，取版本更高者（保证旧版客户端也能发现新版本）
+  // 检查应用版本：同时读取本地后端与公开清单，只比较「当前平台自己的版本号」。
+  // 仅另一端发布新版本时，本端 latest === current，不会弹出更新提示。
   async function checkVersion() {
     const localTask = isNativeShell()
       ? Promise.resolve(null)
@@ -109,26 +214,28 @@
       ? global.GTHRemoteData.fetchVersion().catch(() => null)
       : Promise.resolve(null);
     const [local, remote] = await Promise.all([localTask, remoteTask]);
-    let data = null;
-    if (local?.manifest && remote?.manifest) {
-      data = compareVersions(remote.manifest.version, local.manifest.version) > 0 ? remote : local;
-      if (!Object.keys(data.manifest.downloads || {}).length) {
-        const richer = Object.keys(local.manifest.downloads || {}).length ? local : remote;
-        data.manifest.downloads = richer.manifest.downloads || {};
-      }
-    } else {
-      data = local?.manifest ? local : remote;
+    const key = platformKey();
+    const current = getCurrentVersion();
+    const candidates = [local, remote]
+      .map((data) => pickPlatform(data, key))
+      .filter((item) => item?.version);
+    candidates.sort((a, b) => compareVersions(b.version, a.version) || ((b.download ? 1 : 0) - (a.download ? 1 : 0)));
+    const best = candidates[0];
+    if (!best) {
+      state.updateInfo = null;
+      return null;
     }
-    if (!data?.manifest) return null;
-    const latest = data.manifest.version;
-    const hasUpdate = compareVersions(latest, APP_VERSION) > 0;
+    const latest = best.version;
+    const hasUpdate = key !== 'web' && compareVersions(latest, current) > 0;
     state.updateInfo = {
-      current: APP_VERSION,
+      current,
       latest,
       hasUpdate,
-      notes: data.manifest.notes || [],
-      publishedAt: data.manifest.publishedAt,
-      downloads: data.manifest.downloads || {},
+      platform: key,
+      platformLabel: platformLabel(key),
+      notes: best.notes || [],
+      publishedAt: best.publishedAt || null,
+      downloads: collectDownloads(remote, local),
     };
     if (!hasUpdate) {
       try { localStorage.setItem(LAST_VERSION_KEY, latest); } catch (_) {}
@@ -233,7 +340,7 @@
       action = { label: '查看详情', onClick: () => global.GTHUpdateCenter.openModal() };
     }
     banner(
-      `<span class="banner-dot update"></span><span><strong>发现新版本 v${escapeHtml(info.latest)}</strong> · 当前 v${escapeHtml(info.current)}</span>`,
+      `<span class="banner-dot update"></span><span><strong>发现 ${escapeHtml(info.platformLabel || '')} 新版本 v${escapeHtml(info.latest)}</strong> · 当前 v${escapeHtml(info.current)}</span>`,
       'version',
       action
     );
@@ -373,7 +480,7 @@
         updateInstallUI();
       };
       try {
-        global.GTHInstaller.downloadAndInstall(url, String(info.latest || APP_VERSION));
+        global.GTHInstaller.downloadAndInstall(url, String(info.latest || getCurrentVersion()));
       } catch (error) {
         state.install = { ...state.install, active: false, phase: 'error', error: error.message || '无法调起下载' };
         updateInstallUI();
@@ -394,23 +501,25 @@
     const latest = info.latest || info.current;
     const status = info.hasUpdate ? 'new' : 'current';
     const key = platformKey();
+    const label = info.platformLabel || platformLabel(key);
     const notes = info.notes.map((note) => `<li>${escapeHtml(note)}</li>`).join('');
-    const installable = info.hasUpdate && currentDownload() && canInstallInApp();
+    const installable = key !== 'web' && info.hasUpdate && currentDownload() && canInstallInApp();
     const links = Object.entries(info.downloads || {}).map(([platform, item]) => {
-      const label = platform === 'android' ? 'Android APK' : platform === 'windows' ? 'Windows 安装包' : platform;
+      const name = PLATFORM_LABEL[platform] || platform;
+      const versionTag = item.version ? ` v${item.version}` : '';
       const current = platform === key && !installable ? ' recommended' : '';
-      return `<a class="btn${current}" href="${escapeHtml(absoluteUrl(item.url))}" target="_blank" rel="noopener">${label}${item.size ? ` · ${(item.size / 1048576).toFixed(0)} MB` : ''}</a>`;
+      return `<a class="btn${current}" href="${escapeHtml(absoluteUrl(item.url))}" target="_blank" rel="noopener">${name}${versionTag}${item.size ? ` · ${(item.size / 1048576).toFixed(0)} MB` : ''}</a>`;
     }).join('');
     const installBtn = installable
       ? `<button type="button" class="btn primary" data-action="install" ${state.install?.active ? 'disabled' : ''}>${state.install?.active ? '正在更新…' : '一键更新并安装'}</button>`
       : '';
     const installHint = installable
-      ? `<div class="install-foot" style="margin-top:8px">软件内直接下载并安装新版本${key === 'windows' ? '，完成后自动重启' : '，无需跳转浏览器'}。</div>`
+      ? `<div class="install-foot" style="margin-top:8px">软件内直接下载并安装 ${escapeHtml(label)} 新版本${key === 'windows' ? '，完成后自动重启' : '，无需跳转浏览器'}。</div>`
       : '';
     return `<div class="version-card ${status}">
       <div class="version-row">
-        <div><span class="version-label">当前版本</span><strong>v${escapeHtml(info.current)}</strong></div>
-        <div><span class="version-label">最新版本</span><strong>v${escapeHtml(latest)}</strong></div>
+        <div><span class="version-label">当前版本 · ${escapeHtml(label)}</span><strong>v${escapeHtml(info.current)}</strong></div>
+        <div><span class="version-label">最新版本 · ${escapeHtml(label)}</span><strong>v${escapeHtml(latest)}</strong></div>
         <span class="version-status">${info.hasUpdate ? '可更新' : '已是最新'}</span>
       </div>
       ${info.publishedAt ? `<div class="version-time">发布于 ${relativeTime(info.publishedAt)}</div>` : ''}
@@ -487,10 +596,13 @@
     global.gthDesktop?.onAutoInstall?.((manifest) => {
       if (!manifest?.version) return;
       const latest = manifest.version;
+      const current = getCurrentVersion();
       state.updateInfo = {
-        current: APP_VERSION,
+        current,
         latest,
-        hasUpdate: compareVersions(latest, APP_VERSION) > 0,
+        hasUpdate: compareVersions(latest, current) > 0,
+        platform: 'windows',
+        platformLabel: platformLabel('windows'),
         notes: manifest.notes || [],
         publishedAt: manifest.publishedAt || null,
         downloads: manifest.downloads || {},
@@ -501,7 +613,10 @@
   }
 
   global.GTHUpdateCenter = {
-    APP_VERSION, bind, refresh, checkVersion, fetchUpdates,
+    APP_VERSION: getCurrentVersion(),
+    REPO_URL,
+    platformKey, platformLabel, getCurrentVersion,
+    bind, refresh, checkVersion, fetchUpdates,
     openModal, closeModal, notifyDataUpdate, notifyVersionUpdate,
     startInstall,
     getVersion: () => state.updateInfo,

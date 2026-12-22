@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'github-trend-hub-v5';
+const CACHE_NAME = 'github-trend-hub-v6';
 const SHELL = [
   './',
   './index.html',

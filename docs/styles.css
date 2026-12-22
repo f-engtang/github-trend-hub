@@ -492,6 +492,9 @@ html[data-theme="dark"] .search-box input::-webkit-search-cancel-button { filter
   border-top: 1px solid var(--border);
   color: var(--muted-dim); font-size: 11px;
 }
+.footer a, .inline-link { color: var(--accent); text-decoration: none; }
+.footer a:hover, .inline-link:hover { text-decoration: underline; }
+.footer-repo { overflow-wrap: anywhere; }
 
 .modal-backdrop {
   position: fixed; inset: 0; z-index: 60;

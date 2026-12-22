@@ -5,7 +5,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const { spawn } = require('node:child_process');
-const { compareVersions } = require('../lib/version');
+const { compareVersions, resolvePlatform } = require('../lib/version');
 const { downloadFile } = require('./download');
 
 const PUBLIC_BASE = 'https://f-engtang.github.io/github-trend-hub';
@@ -41,12 +41,15 @@ async function fetchManifest() {
     const response = await fetch(CHECK_URL, { signal: controller.signal });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
-    if (!data?.manifest?.version) throw new Error('版本清单格式无效');
-    const manifest = data.manifest;
-    for (const info of Object.values(manifest.downloads || {})) {
-      if (info?.url?.startsWith('/')) info.url = `${PUBLIC_BASE}${info.url}`;
-    }
-    return manifest;
+    // 桌面端只关心 windows 平台自己的版本号与安装包；安卓端单独升级不会触发桌面端提示
+    const info = resolvePlatform(data, 'windows', PUBLIC_BASE);
+    if (!info?.version) throw new Error('版本清单格式无效');
+    return {
+      version: info.version,
+      publishedAt: info.publishedAt,
+      notes: info.notes,
+      downloads: info.download ? { windows: info.download } : {},
+    };
   } finally {
     clearTimeout(timer);
   }
@@ -172,8 +175,6 @@ async function checkForUpdates(options = {}) {
       mainWindow.webContents.send('gth:auto-install', manifest);
     } else if (download) {
       shell.openExternal(download.url);
-    } else if (manifest.downloads?.android) {
-      shell.openExternal(manifest.downloads.android.url);
     }
   } else if (result.response === 1) {
     writeSettings({ ...settings, snoozedUntil: Date.now() + 24 * 60 * 60 * 1000 });

@@ -1,26 +1,55 @@
 {
-  "currentVersion": "1.2.4",
+  "currentVersion": "1.2.5",
+  "release": "1.2.5",
+  "publishedAt": "2026-12-22T10:56:00+08:00",
+  "platforms": {
+    "windows": {
+      "version": "1.2.5",
+      "publishedAt": "2026-12-22T10:56:00+08:00",
+      "notes": [
+        "桌面端使用独立版本号：更新检查只比较 Windows 端版本，安卓端单独发版不再触发桌面端更新提示",
+        "应用内新增项目仓库地址（页脚、设置面板、榜单口径说明），点击后由系统浏览器打开",
+        "更新中心按当前平台显示版本号、更新说明与对应安装包，并动态读取桌面端应用版本"
+      ],
+      "file": "GitHub-Trend-Radar-Setup-1.2.5.exe",
+      "size": 119071707,
+      "url": "https://github.com/f-engtang/github-trend-hub/releases/download/v1.2.5/GitHub-Trend-Radar-Setup-1.2.5.exe",
+      "mirror": "https://gh-proxy.com/https://github.com/f-engtang/github-trend-hub/releases/download/v1.2.5/GitHub-Trend-Radar-Setup-1.2.5.exe"
+    },
+    "android": {
+      "version": "1.2.5",
+      "publishedAt": "2026-12-22T10:56:00+08:00",
+      "notes": [
+        "安卓端使用独立版本号：应用内直接读取安装包版本，更新检查只比较 Android 端版本，桌面端单独发版不再触发安卓端更新提示",
+        "应用内新增项目仓库地址（页脚、设置面板、榜单口径说明），点击后由系统浏览器打开",
+        "更新中心按当前平台显示版本号、更新说明与对应安装包"
+      ],
+      "file": "GitHub-Trend-Radar-1.2.5.apk",
+      "size": 6209889,
+      "url": "https://gh-proxy.com/https://github.com/f-engtang/github-trend-hub/releases/download/v1.2.5/GitHub-Trend-Radar-1.2.5.apk",
+      "mirror": "https://github.com/f-engtang/github-trend-hub/releases/download/v1.2.5/GitHub-Trend-Radar-1.2.5.apk"
+    }
+  },
   "manifest": {
-    "version": "1.2.4",
-    "publishedAt": "2026-12-22T10:45:00+08:00",
+    "version": "1.2.5",
+    "publishedAt": "2026-12-22T10:56:00+08:00",
     "notes": [
-      "修复安卓端顶部状态栏遮挡：改用 Capacitor 安全区方案，顶栏、弹窗、提示条自动避开状态栏与导航栏，并适配刘海与横屏",
-      "状态栏、导航栏图标颜色与窗口底色随深色/浅色主题同步",
-      "缓存结构版本校验：升级后自动重拉旧版本缓存的榜单数据",
-      "桌面端打包内置版本清单，启动时不再出现版本清单缺失告警"
+      "桌面端与安卓端改为独立版本号：各自检查、各自推送更新，仅一端有修改时另一端不会提示更新",
+      "应用内新增项目仓库地址入口：页脚、设置面板与榜单口径说明均可点击打开",
+      "每次发布仍会同时上传 Windows 安装包与 Android APK，任一平台都可以直接下载最新构建"
     ],
     "downloads": {
       "windows": {
-        "url": "https://github.com/f-engtang/github-trend-hub/releases/download/v1.2.4/GitHub-Trend-Radar-Setup-1.2.4.exe",
-        "mirror": "https://gh-proxy.com/https://github.com/f-engtang/github-trend-hub/releases/download/v1.2.4/GitHub-Trend-Radar-Setup-1.2.4.exe",
-        "size": 119051387
+        "url": "https://github.com/f-engtang/github-trend-hub/releases/download/v1.2.5/GitHub-Trend-Radar-Setup-1.2.5.exe",
+        "mirror": "https://gh-proxy.com/https://github.com/f-engtang/github-trend-hub/releases/download/v1.2.5/GitHub-Trend-Radar-Setup-1.2.5.exe",
+        "size": 119071707
       },
       "android": {
-        "url": "https://gh-proxy.com/https://github.com/f-engtang/github-trend-hub/releases/download/v1.2.4/GitHub-Trend-Radar-1.2.4.apk",
-        "mirror": "https://github.com/f-engtang/github-trend-hub/releases/download/v1.2.4/GitHub-Trend-Radar-1.2.4.apk",
-        "size": 6198458
+        "url": "https://gh-proxy.com/https://github.com/f-engtang/github-trend-hub/releases/download/v1.2.5/GitHub-Trend-Radar-1.2.5.apk",
+        "mirror": "https://github.com/f-engtang/github-trend-hub/releases/download/v1.2.5/GitHub-Trend-Radar-1.2.5.apk",
+        "size": 6209889
       }
     }
   },
-  "checkedAt": "2026-12-22T02:37:44.446Z"
+  "checkedAt": "2026-12-22T02:57:32.847Z"
 }

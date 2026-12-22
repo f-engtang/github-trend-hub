@@ -1,6 +1,6 @@
 {
   "name": "github-trend-hub",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "private": true,
   "description": "GitHub 热榜聚合应用：每日 / 每周 / 每季度 / 每年 / 总榜",
   "main": "electron/main.js",
@@ -10,7 +10,8 @@
     "electron": "electron .",
     "electron:build": "electron-builder --win --x64",
     "cap:sync": "cap sync android",
-    "cap:build": "cap build android"
+    "cap:build": "cap build android",
+    "version:json": "node scripts/build-version-json.js"
   },
   "engines": {
     "node": ">=18"

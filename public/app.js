@@ -173,13 +173,44 @@ function saveSetting(key, value) {
   try { localStorage.setItem(`gth:${key}`, String(value)); } catch (_) {}
 }
 
+const REPO_URL = 'https://github.com/f-engtang/github-trend-hub';
+const REPO_LABEL = 'github.com/f-engtang/github-trend-hub';
+
+// 当前端自己的版本号（桌面端 / 安卓端各自独立）
+function currentAppVersion() {
+  try {
+    return globalThis.GTHUpdateCenter?.getCurrentVersion?.()
+      || globalThis.GTHUpdateCenter?.APP_VERSION
+      || '1.2.5';
+  } catch (_) {
+    return '1.2.5';
+  }
+}
+
+// 外部链接统一交给原生壳打开：安卓走系统浏览器，桌面端走 shell.openExternal，网页端新窗口打开
+function openExternal(url) {
+  if (!/^https?:\/\//i.test(url || '')) return;
+  try {
+    if (globalThis.GTHInstaller?.openExternal) {
+      globalThis.GTHInstaller.openExternal(url);
+      return;
+    }
+  } catch (_) { /* 原生桥不可用时继续尝试其他方式 */ }
+  try {
+    if (globalThis.gthDesktop?.openExternal) {
+      globalThis.gthDesktop.openExternal(url);
+      return;
+    }
+  } catch (_) { /* 继续回退 */ }
+  window.open(url, '_blank', 'noopener');
+}
+
 function syncSettingsUI() {
   applyTheme(settings.theme, false);
   applyMotion();
   applyTranslateSetting();
   if (elements.settingsVersion) {
-    const version = globalThis.GTHUpdateCenter?.APP_VERSION || '1.2.0';
-    elements.settingsVersion.textContent = `GitHub 热榜雷达 · 当前版本 v${version}`;
+    elements.settingsVersion.textContent = `GitHub 热榜雷达 · 当前版本 v${currentAppVersion()}`;
   }
 }
 
@@ -368,6 +399,7 @@ function renderAbout() {
     <p>GitHub 官方只提供 daily / weekly / monthly 三种 Trending 榜单，没有季度、年度和总榜。本应用因此采用混合口径，并在每个榜单上标明实际使用的数据来源与统计区间。</p>
     ${cards}
     <p style="color:var(--muted-dim);font-size:11px">数据由服务端定时自动拉取，缓存有效期按榜单从 2 小时到 24 小时不等；也可点击右上角刷新按钮立即更新。</p>
+    <p style="font-size:12px">项目仓库：<a class="inline-link" href="${REPO_URL}" target="_blank" rel="noopener" data-external>${REPO_LABEL}</a></p>
   `;
 }
 
@@ -567,7 +599,7 @@ function bindEvents() {
   applyMotion();
   applyTranslateSetting();
   if (elements.settingsVersion) {
-    elements.settingsVersion.textContent = `GitHub 热榜雷达 · 当前版本 v${globalThis.GTHUpdateCenter?.APP_VERSION || '1.2.0'}`;
+    elements.settingsVersion.textContent = `GitHub 热榜雷达 · 当前版本 v${currentAppVersion()}`;
   }
 
   elements.langToggle.addEventListener('click', () => {
@@ -633,6 +665,14 @@ function bindEvents() {
     elements.search.value = '';
     renderList();
   });
+  // 页脚 / 设置 / 榜单说明中的外部链接（项目仓库等）交给原生壳或浏览器打开
+  document.addEventListener('click', (event) => {
+    const link = event.target.closest('a[data-external]');
+    if (!link) return;
+    event.preventDefault();
+    openExternal(link.getAttribute('href'));
+  });
+
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
     elements.aboutModal.hidden = true;

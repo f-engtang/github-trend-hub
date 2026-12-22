@@ -3,8 +3,9 @@
 自动拉取 GitHub 热门仓库，覆盖 **每日 / 每周 / 每季度 / 每年 / 总榜**，同一套界面可在网页、Windows 桌面端和 Android 端使用。
 
 - 在线体验：<https://f-engtang.github.io/github-trend-hub/>
-- 下载安装包：[GitHub Releases](https://github.com/f-engtang/github-trend-hub/releases/latest)（Windows 安装包 / Android APK）
-- 当前版本：v1.2.4（每榜最多 100 条、深浅主题、应用内一键更新、全局逐层飞入动效、翻译开关）
+- 项目仓库：<https://github.com/f-engtang/github-trend-hub>
+- 下载安装包：[GitHub Releases](https://github.com/f-engtang/github-trend-hub/releases/latest)（每次发布同时提供 Windows 安装包与 Android APK）
+- 当前版本：Windows 桌面端 v1.2.5 / Android v1.2.5（两端独立版本号，各自检查与推送更新；每榜最多 100 条、深浅主题、应用内一键更新、全局逐层飞入动效、翻译开关、应用内仓库入口）
 
 | 深色 | 浅色 |
 | --- | --- |
@@ -38,14 +39,29 @@ GitHub 官方 Trending 只提供 daily / weekly / monthly，没有季榜、年�
 
 ## 在线更新
 
-- **应用版本更新**：`releases.json` 是版本清单，发布时同步生成静态清单 `docs/version.json`（与网页同域）；桌面端启动后以及每 6 小时检查版本清单，发现新版会弹窗提示并支持软件内一键下载、静默安装并重启（先退出应用、再由安装器延迟接管，不会出现「程序无法关闭」）；APK 通过「更新中心」下载后直接调起系统安装器（系统会要求确认安装一次）；网页端刷新即最新。桌面端可设置 `GTH_UPDATE_URL` 自定义检查地址。
+- **双端独立版本号**：Windows 桌面端与 Android 端各自维护版本号（`releases.json` 中 `platforms.windows.version` / `platforms.android.version`）。桌面端版本来自 Electron 应用版本（`package.json`），安卓端版本来自安装包 `versionName`（`android/app/build.gradle`，经原生桥 `GTHInstaller.getAppVersion()` 读取）。更新检查只比较「当前平台自己的版本」：仅安卓端有修改时，桌面端 `latest === current` 不会提示更新；仅桌面端有修改时，安卓端同理。更新中心只展示当前平台自己的版本说明与安装包。
+- **每次发布双端都上**：无论本次只改了哪一端，GitHub Release 都必须同时上传 Windows 安装包与 Android APK；未改动的一端直接上传该平台当前版本的最新安装包（版本号不变、应用内不会推送）。这样任何一端的新用户或手动下载都能在同一个 Release 里拿到两端最新构建。
+- **应用版本更新**：`releases.json` 是版本清单，发布时运行 `npm run version:json` 生成静态清单 `docs/version.json`（按 `releases.json` 中的 `platforms` 生成各端自己的版本、说明与主备下载地址，同时保留顶层 `manifest` 字段兼容 v1.2.4 及更早客户端）。桌面端启动后以及每 6 小时检查版本清单，发现新版会弹窗提示并支持软件内一键下载、静默安装并重启（先退出应用、再由安装器延迟接管，不会出现「程序无法关闭」）；APK 通过「更新中心」下载后直接调起系统安装器（系统会要求确认安装一次）；网页端刷新即最新。桌面端可设置 `GTH_UPDATE_URL` 自定义检查地址。
 - **下载地址主备**：清单同时给出主源（GitHub Release）与镜像（`gh-proxy.com`），桌面端主源失败自动切换镜像重试；安卓端优先镜像、镜像不可用可手动到 Releases 下载。
-- **数据更新中心**：右上角时钟按钮打开更新中心，显示当前版本、最新版本的更新说明和下载入口，以及最近 30 次榜单拉取的时间线（本地 Node 服务运行时可用；纯静态部署下自动降级为空列表）。服务端每次刷新都会写入 `data/history.json`。
+- **应用内仓库入口**：页脚、设置面板「关于应用」与榜单口径说明均提供项目仓库链接，桌面端通过 `shell.openExternal`、安卓端通过 `GTHInstaller.openExternal` 调用系统浏览器打开。
+- **数据更新中心**：右上角时钟按钮打开更新中心，显示当前端版本、最新版本的更新说明和两端下载入口，以及最近 30 次榜单拉取的时间线（本地 Node 服务运行时可用；纯静态部署下自动降级为空列表）。服务端每次刷新都会写入 `data/history.json`。
 - **新数据提醒**：页面定时同步时若发现服务端产生新的拉取记录，顶部会弹出「每日已更新 · 新上榜 N 个」提示，点击可查看更新中心。
-- **发布新版本**：更新 `package.json`、`android/app/build.gradle`（versionCode 递增）、`public/update-center.js` 的 `APP_VERSION` 与 `releases.json` 的版本号、更新说明和安装包文件名；重新构建 Windows 安装包与 APK，把两个安装包上传到 GitHub Releases（文件名与 `releases.json` 的 `platforms.*.file` 保持一致），再把 `public/` 下的前端文件同步到 `docs/` 并按 `releases.json` 重新生成 `docs/version.json`，推送到 `main` 即可（GitHub Pages 从 `docs/` 发布）。
+- **发布新版本（双端独立版本流程）**：
+  1. **只升改动端的版本号**：桌面端改动 → 升 `package.json` 的 `version`；安卓端改动 → 升 `android/app/build.gradle` 的 `versionName` 并递增 `versionCode`；两端都改 → 两端都升。前端公共资源（`public/`）被两端共用，改动它需要同时重建两端。同步更新 `public/update-center.js` 顶部的 `FALLBACK_VERSION` 兜底值。
+  2. 更新 `releases.json`：`release` 取两端版本中的较高者（即本次 Release 标签 `vX.Y.Z`），分别填写 `platforms.windows` 与 `platforms.android` 的 `version`、`file`、`size`、`notes`；未改动端的 `version` 与 `file` 保持其当前版本。
+  3. 重新构建需要更新的安装包（未改动端可沿用 `releases-local/` 中该平台当前版本的安装包）。
+  4. 把 `public/` 下的前端文件同步到 `docs/`，运行 `npm run version:json` 重新生成 `docs/version.json`。
+  5. 创建 GitHub Release（标签与 `releases.json` 的 `release` 一致），**同时上传** Windows 安装包与 Android APK 两个附件（文件名与 `releases.json` 的 `platforms.*.file` 保持一致）。
+  6. 提交并推送 `main`，GitHub Pages 从 `docs/` 自动发布。
 - **下载文件注意事项**：安装包不要放进 `public/downloads/` 后执行 `npx cap sync android`，否则会被打包进 APK 造成体积暴涨。安装包统一放 GitHub Releases；本地构建产物放在 `releases-local/`。
 
 ## 功能更新记录
+
+### v1.2.5
+- **桌面端与安卓端独立版本号**：`releases.json` 与 `docs/version.json` 新增 `platforms.windows` / `platforms.android`，两端各自维护 `version`、`notes` 与安装包信息（保留旧顶层 `manifest` 字段兼容 1.2.4 客户端）。桌面端只读取 `platforms.windows.version` 与 `app.getVersion()` 比较；安卓端只读取 `platforms.android.version` 与原生 `versionName` 比较。仅一端修改时，另一端不会收到更新提示。
+- **更新中心按平台展示**：当前版本标签标明「Windows 桌面端 / Android 端」，更新说明只显示当前端的内容，下载入口标注两端各自的版本号；桌面端版本通过新的 IPC `gth:get-version` 暴露给页面，安卓端由 `GTHInstaller.getAppVersion()` 提供。
+- **应用内仓库地址**：页脚、设置面板「关于应用」与榜单口径说明新增项目仓库链接 <https://github.com/f-engtang/github-trend-hub>，点击由系统浏览器打开（桌面端 `gth:open-external` IPC → `shell.openExternal`；安卓端 `GTHInstaller.openExternal` → 系统浏览器 Intent）。
+- **发布规范**：每次 GitHub Release 均同时上传 Windows 安装包与 Android APK；未改动的一端复用该平台当前版本安装包，仅不推送应用内更新。
 
 ### v1.2.4
 - **真正修复安卓端状态栏遮挡**：v1.2.3 给 WebView 控件本身设置 `padding` 的方案在 Android WebView 上不生效（内容区不跟随 padding 收缩）。现改由 Capacitor 内置的 SystemBars 处理安全区：边到边模式下插件会向页面注入 `--safe-area-inset-top/bottom/left/right`，顶栏、弹窗、提示条与更新横幅按这些变量自动避让状态栏、刘海和导航栏；旧版 WebView 则由插件给原生容器加边距，两种模式不会重复留白。
@@ -102,16 +118,16 @@ node server.js
 服务端监听 `PORT` 环境变量，默认 3000。线上版本是纯静态站点，源码在 `docs/`（含 `version.json` 版本清单），由 GitHub Pages 从 `main` 分支的 `/docs` 目录发布。
 
 ### 2. Windows 桌面端
-- 安装包：`releases-local/GitHub-Trend-Radar-Setup-1.2.2.exe`（双击安装，可创建桌面快捷方式，含 GitHub 反白猫 + 雷达环图标）
-- 免安装版：`dist-electron-v122b/win-unpacked/GitHub 热榜雷达.exe`
+- 安装包：`releases-local/GitHub-Trend-Radar-Setup-1.2.5.exe`（双击安装，可创建桌面快捷方式，含 GitHub 反白猫 + 雷达环图标）
+- 免安装版：`dist-electron-v125/win-unpacked/GitHub 热榜雷达.exe`
 
-桌面端内嵌本地数据服务，缓存写入系统用户目录，界面与网页版一致；启动后自动检查新版本，支持应用内一键下载并静默安装。
+桌面端内嵌本地数据服务，缓存写入系统用户目录，界面与网页版一致；启动后自动检查 Windows 端新版本，支持应用内一键下载并静默安装。
 
 ### 3. Android 端
-- APK：`android/app/build/outputs/apk/debug/app-debug.apk`（版本 1.2.2，versionCode 5，包名 `com.ghtrend.radar`）
+- APK：`releases-local/GitHub-Trend-Radar-1.2.5.apk`（构建输出位于 `android/app/build/outputs/apk/debug/app-debug.apk`，版本 1.2.5，versionCode 8，包名 `com.ghtrend.radar`）
 - 安装：传到手机后点击安装，需允许「安装未知来源应用」；应用内更新同样会引导授权并自动续装
 
-APK 优先通过云端聚合接口取数（`GTHRemoteData.fetchCloudBoards`），失败回退 GitStock 与 GitHub Search API 直连（带 `gh-proxy` 镜像）；打开应用或下拉即可刷新。
+APK 直接请求 GitStock 与 GitHub Search API（带 `gh-proxy` 镜像降级）；打开应用或下拉即可刷新。
 
 ## 项目结构
 
@@ -121,8 +137,10 @@ github-trend-hub/
 ├── lib/sources.js       # 多源级联抓取与降级
 ├── lib/store.js         # 缓存、刷新调度、榜单汇总
 ├── lib/history.js       # 数据更新历史与变更对比
-├── lib/version.js       # 版本清单解析与版本比较
-├── releases.json        # 版本清单（版本号、说明、下载地址）
+├── lib/version.js       # 版本清单解析（双端 platforms 与旧 manifest 兼容）与版本比较
+├── releases.json        # 版本清单（release + platforms.windows / platforms.android 各自版本、说明、文件名）
+├── scripts/
+│   └── build-version-json.js # 由 releases.json 生成 docs/version.json
 ├── public/              # 网页前端（响应式 + PWA）
 │   ├── app.js
 │   ├── remote-data.js   # 移动端直连公开 API 的降级通道
@@ -159,6 +177,9 @@ npm run electron:build
 # Android（需 JDK 21 + Android SDK 36）
 npx cap sync android
 cd android && ./gradlew assembleDebug
+
+# 同步 public/ 到 docs/ 后，按 releases.json 重新生成 docs/version.json
+npm run version:json
 ```
 
 ## 许可证

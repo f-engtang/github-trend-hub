@@ -8,6 +8,16 @@ let mainWindow = null;
 let port = null;
 let serverModule = null;
 
+// 渲染进程读取桌面端自身版本号（用于更新中心显示与比较）
+ipcMain.on('gth:get-version', (event) => {
+  event.returnValue = app.getVersion();
+});
+
+// 页面内的外部链接（如项目仓库地址）统一交给系统浏览器打开
+ipcMain.on('gth:open-external', (_event, url) => {
+  if (typeof url === 'string' && /^https?:\/\//i.test(url)) shell.openExternal(url);
+});
+
 async function createWindow() {
   // 深色标题栏：避免 Windows 浅色系统主题下窗口顶部出现白色标题栏
   nativeTheme.themeSource = 'dark';
