@@ -33,6 +33,7 @@
       "data/cache.json",
       "electron/**/*",
       "build/icon.ico",
+      "releases.json",
       "package.json"
     ],
     "win": {
