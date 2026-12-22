@@ -4,7 +4,7 @@
 
 - 在线体验：<https://f-engtang.github.io/github-trend-hub/>
 - 下载安装包：[GitHub Releases](https://github.com/f-engtang/github-trend-hub/releases/latest)（Windows 安装包 / Android APK）
-- 当前版本：v1.2.2（支持应用内一键更新、深浅主题、全局逐层飞入动效、翻译开关）
+- 当前版本：v1.2.3（每榜最多 100 条、深浅主题、应用内一键更新、全局逐层飞入动效、翻译开关）
 
 | 深色 | 浅色 |
 | --- | --- |
@@ -23,7 +23,7 @@ GitHub 官方 Trending 只提供 daily / weekly / monthly，没有季榜、年�
 | 每年 | 近 365 天新建项目按累计 Star 排序 | GitHub Search API → OSS Radar |
 | 总榜 | 全站历史累计 Star | GitHub Search API → 精选仓库 Core API |
 
-服务端每 10 分钟检查一次，榜单过期即自动拉取；缓存有效期分别为 2h / 4h / 12h / 24h / 24h。也可点击右上角刷新按钮强制更新。
+服务端每 10 分钟检查一次，榜单过期即自动拉取；缓存有效期分别为 2h / 4h / 12h / 24h / 24h。也可点击右上角刷新按钮强制更新。每个榜单最多收录 100 条：季/年/总榜直接取 GitHub Search 单页 100 条；日/周榜原始数据源通常只有 13~25 条，会自动补充 OSS Radar（24 小时涨星）或近 7 天新建项目补足，卡片上会标明各自口径。
 
 ### 国内网络适配
 - 日/周榜优先走 GitStock 存档 API（国内可直连），其次才是 GitHub 官方页面。
@@ -46,6 +46,12 @@ GitHub 官方 Trending 只提供 daily / weekly / monthly，没有季榜、年�
 - **下载文件注意事项**：安装包不要放进 `public/downloads/` 后执行 `npx cap sync android`，否则会被打包进 APK 造成体积暴涨。安装包统一放 GitHub Releases；本地构建产物放在 `releases-local/`。
 
 ## 功能更新记录
+
+### v1.2.3
+- **桌面端标题栏去白边**：启用深色原生标题栏，并在页面切换深色/浅色主题时通过 IPC 同步 `nativeTheme` 与窗口底色，Windows 下不再出现白色标题栏或白边。
+- **安卓端状态栏遮挡修复**：适配 Android 15+ 强制边到边显示，按系统栏、刘海与输入法安全区为 WebView 设置内边距；状态栏/导航栏图标颜色随页面主题切换（`GTHInstaller.setChromeColor`）。
+- **榜单扩容到 100 条**：GitHub Search 每页由 30 提升到 100，OSS Radar 降级榜同步取 100；日/周榜不足 100 时自动补充数据源。
+- **静态站点首屏优化**：改为先渲染榜单、再在后台翻译当前榜单描述，避免条目增多后首屏等待过久。
 
 ### v1.2.2
 - **修复应用内更新冲突**：旧流程拉起安装器后 1.8 秒才退出应用，安装器启动瞬间检测到程序仍在运行会弹「无法关闭，请手动关闭后重试」。现改为用 PowerShell 延迟启动安装器并立即退出应用（带 2 秒强制退出兜底），安装程序在应用完全退出后才运行。
