@@ -1,0 +1,13 @@
+{
+  "appId": "com.ghtrend.radar",
+  "appName": "GitHub 热榜雷达",
+  "webDir": "public",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

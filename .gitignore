@@ -1,0 +1,32 @@
+# 依赖与构建产物
+node_modules/
+dist-electron*/
+releases-local/
+tools/
+build/*.blockmap
+
+# 运行期数据与本地调试文件（缓存、历史、翻译、浏览器测试配置、截图）
+data/
+
+# 本地部署镜像目录（由源码同步生成，未纳入版本库）
+web/
+
+# Android 构建产物与本机配置
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+
+# 安装包二进制（通过 GitHub Releases 分发）
+*.exe
+*.apk
+*.blockmap
+
+# 系统与日志
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*

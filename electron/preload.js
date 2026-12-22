@@ -1,0 +1,22 @@
+'use strict';
+
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('gthDesktop', {
+  isDesktop: true,
+  platform: process.platform,
+  installUpdate: (payload) => ipcRenderer.invoke('gth:install-update', payload || {}),
+  onInstallProgress: (callback) => {
+    const handler = (_event, data) => {
+      try { callback(data); } catch (_) { /* 忽略回调异常 */ }
+    };
+    ipcRenderer.on('gth:update-progress', handler);
+    return () => ipcRenderer.removeListener('gth:update-progress', handler);
+  },
+  onAutoInstall: (callback) => {
+    const handler = (_event, manifest) => {
+      try { callback(manifest); } catch (_) { /* 忽略回调异常 */ }
+    };
+    ipcRenderer.on('gth:auto-install', handler);
+  },
+});

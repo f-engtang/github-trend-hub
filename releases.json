@@ -1,0 +1,22 @@
+{
+  "version": "1.2.2",
+  "publishedAt": "2026-12-22T10:30:00+08:00",
+  "notes": [
+    "修复应用内更新：先退出应用再由安装器接管，不再弹出「无法关闭，请手动关闭后重试」",
+    "应用标识更换为 com.ghtrend.radar，官网迁至 GitHub Pages，安装包统一在 GitHub Releases 发布",
+    "站点改为纯静态部署，页面资源全部使用相对路径，可挂在任意子路径下访问",
+    "版本清单改为静态 version.json，应用内更新与网页端更新中心共用",
+    "更新完成后自动清理历史安装包（Windows 临时目录 / Android 缓存）",
+    "包含 v1.2.0 全部能力：应用内一键更新、翻译开关、深浅主题与全局动效"
+  ],
+  "platforms": {
+    "windows": {
+      "file": "GitHub-Trend-Radar-Setup-1.2.2.exe",
+      "size": 119038506
+    },
+    "android": {
+      "file": "GitHub-Trend-Radar-1.2.2.apk",
+      "size": 6203363
+    }
+  }
+}
