@@ -86,12 +86,10 @@ body {
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
-  padding-bottom: env(safe-area-inset-bottom);
+  /* 系统栏安全区：Capacitor SystemBars 边到边模式下注入 --safe-area-inset-*，旧版 WebView 回退到 env() */
+  padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
   transition: background .32s ease, color .32s ease;
 }
-
-/* 安卓原生壳已按系统栏安全区给 WebView 留出内边距，避免重复留白 */
-html[data-native="1"] body { padding-bottom: 0; }
 
 .ambient {
   position: fixed;
@@ -115,7 +113,11 @@ html[data-theme="light"] .ambient-two { opacity: 0.14; }
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 14px max(20px, calc((100vw - 1200px) / 2));
+  /* 顶栏背景延伸到状态栏下方，内容避开状态栏/刘海区域 */
+  padding: calc(14px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))
+    max(20px, calc((100vw - 1200px) / 2)) 14px;
+  padding-left: max(20px, calc((100vw - 1200px) / 2), var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));
+  padding-right: max(20px, calc((100vw - 1200px) / 2), var(--safe-area-inset-right, env(safe-area-inset-right, 0px)));
   background: var(--topbar-bg);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
@@ -494,7 +496,8 @@ html[data-theme="dark"] .search-box input::-webkit-search-cancel-button { filter
 .modal-backdrop {
   position: fixed; inset: 0; z-index: 60;
   display: grid; place-items: center;
-  padding: 20px;
+  padding: calc(20px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) 20px
+    calc(20px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
   background: var(--modal-backdrop);
   backdrop-filter: blur(6px);
   animation: backdrop-in .22s ease both;
@@ -512,7 +515,7 @@ html[data-theme="dark"] .search-box input::-webkit-search-cancel-button { filter
 .method-card p { margin: 5px 0 0; font-size: 12px; }
 
 .toast {
-  position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px);
+  position: fixed; left: 50%; bottom: calc(28px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); transform: translate(-50%, 20px);
   z-index: 80;
   padding: 10px 18px; border-radius: 999px;
   background: var(--toast-bg); border: 1px solid var(--border-strong);
@@ -595,7 +598,12 @@ html[data-motion="off"] *::after {
 }
 
 @media (max-width: 640px) {
-  .topbar { padding: 11px 14px; gap: 10px; }
+  .topbar {
+    padding: calc(11px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))) 14px 11px;
+    padding-left: max(14px, var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));
+    padding-right: max(14px, var(--safe-area-inset-right, env(safe-area-inset-right, 0px)));
+    gap: 10px;
+  }
   .brand-mark { width: 34px; height: 34px; }
   .brand-text h1 { font-size: 14px; }
   .brand-text span { font-size: 8px; letter-spacing: .7px; white-space: nowrap; }
@@ -624,7 +632,7 @@ html[data-motion="off"] *::after {
   .card-meta { gap: 7px 12px; }
   .footer { flex-direction: column; }
   .modal { padding: 18px; }
-  .banner-stack { top: 64px; width: calc(100vw - 20px); }
+  .banner-stack { top: calc(64px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))); width: calc(100vw - 20px); }
   .update-banner { font-size: 11.5px; padding: 9px 10px 9px 12px; }
   .version-row { gap: 12px; }
   .version-status { margin-left: 0; }
@@ -636,7 +644,7 @@ html[data-motion="off"] *::after {
 
 /* ===== 在线更新中心 ===== */
 .banner-stack {
-  position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+  position: fixed; top: calc(10px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))); left: 50%; transform: translateX(-50%);
   z-index: 70; width: min(620px, calc(100vw - 28px));
   display: flex; flex-direction: column; gap: 8px; pointer-events: none;
 }

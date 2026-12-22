@@ -1,10 +1,5 @@
 'use strict';
 
-// 标记原生壳（安卓 WebView 已由原生侧处理系统栏安全区，避免 CSS 重复留白）
-try {
-  if (globalThis.Capacitor?.isNativePlatform?.()) document.documentElement.dataset.native = '1';
-} catch (_) {}
-
 const PERIODS = [
   { key: 'daily', label: '每日', icon: '☀' },
   { key: 'weekly', label: '每周', icon: '◷' },

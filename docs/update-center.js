@@ -5,7 +5,7 @@
  * 独立挂到 window.GTHUpdateCenter，由 app.js 在初始化时调用。
  */
 (function (global) {
-  const APP_VERSION = '1.2.3';
+  const APP_VERSION = '1.2.4';
   const SEEN_KEY = 'gth:seen-update';
   const LAST_VERSION_KEY = 'gth:last-version';
 

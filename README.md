@@ -4,7 +4,7 @@
 
 - 在线体验：<https://f-engtang.github.io/github-trend-hub/>
 - 下载安装包：[GitHub Releases](https://github.com/f-engtang/github-trend-hub/releases/latest)（Windows 安装包 / Android APK）
-- 当前版本：v1.2.3（每榜最多 100 条、深浅主题、应用内一键更新、全局逐层飞入动效、翻译开关）
+- 当前版本：v1.2.4（每榜最多 100 条、深浅主题、应用内一键更新、全局逐层飞入动效、翻译开关）
 
 | 深色 | 浅色 |
 | --- | --- |
@@ -47,9 +47,15 @@ GitHub 官方 Trending 只提供 daily / weekly / monthly，没有季榜、年�
 
 ## 功能更新记录
 
+### v1.2.4
+- **真正修复安卓端状态栏遮挡**：v1.2.3 给 WebView 控件本身设置 `padding` 的方案在 Android WebView 上不生效（内容区不跟随 padding 收缩）。现改由 Capacitor 内置的 SystemBars 处理安全区：边到边模式下插件会向页面注入 `--safe-area-inset-top/bottom/left/right`，顶栏、弹窗、提示条与更新横幅按这些变量自动避让状态栏、刘海和导航栏；旧版 WebView 则由插件给原生容器加边距，两种模式不会重复留白。
+- **系统栏配色同步**：`capacitor.config.json` 的 SystemBars 默认深色图标，页面切换深色/浅色主题时通过 `setChromeColor` 同步状态栏、导航栏图标颜色与窗口底色。
+- **缓存结构版本校验**：`lib/store.js` 增加 `CACHE_SCHEMA`，升级后旧版本写入的缓存自动判定过期并重新拉取，不会再出现升级后仍沿用 30 条旧榜单。
+- **桌面端打包内置 `releases.json`**：本地版本接口不再告警。
+
 ### v1.2.3
 - **桌面端标题栏去白边**：启用深色原生标题栏，并在页面切换深色/浅色主题时通过 IPC 同步 `nativeTheme` 与窗口底色，Windows 下不再出现白色标题栏或白边。
-- **安卓端状态栏遮挡修复**：适配 Android 15+ 强制边到边显示，按系统栏、刘海与输入法安全区为 WebView 设置内边距；状态栏/导航栏图标颜色随页面主题切换（`GTHInstaller.setChromeColor`）。
+- **安卓端状态栏遮挡修复（v1.2.4 已替换方案）**：适配 Android 15+ 强制边到边显示，按系统栏、刘海与输入法安全区为 WebView 设置内边距；状态栏/导航栏图标颜色随页面主题切换（`GTHInstaller.setChromeColor`）。
 - **榜单扩容到 100 条**：GitHub Search 每页由 30 提升到 100，OSS Radar 降级榜同步取 100；日/周榜不足 100 时自动补充数据源。
 - **静态站点首屏优化**：改为先渲染榜单、再在后台翻译当前榜单描述，避免条目增多后首屏等待过久。
 

@@ -83,6 +83,7 @@ public class InstallerBridge {
         mainHandler.post(() -> {
             try {
                 activity.findViewById(android.R.id.content).setBackgroundColor(background);
+                activity.getWindow().getDecorView().setBackgroundColor(background);
                 webView.setBackgroundColor(background);
                 WindowInsetsControllerCompat controller =
                         WindowCompat.getInsetsController(activity.getWindow(), activity.getWindow().getDecorView());
